@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dylan Matthews | Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#1a1b26; --bg2:#16161e; --bg3:#1f2335; --panel:#13131a;
+    --line:#2a2e42; --fg:#a9b1d6; --fg-bright:#c0caf5; --dim:#565f89;
+    --blue:#7aa2f7; --purple:#bb9af7; --green:#9ece6a; --orange:#ff9e64;
+    --red:#f7768e; --cyan:#7dcfff; --yellow:#e0af68; --teal:#2ac3de;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:#0e0e14;color:var(--fg);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13px;line-height:1.55;overflow:hidden;-webkit-font-smoothing:antialiased}
+  .app{height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+
+  /* ---- tabline (bufferline) ---- */
+  .tabline{display:flex;align-items:center;height:32px;background:var(--bg2);border-bottom:1px solid var(--line);flex-shrink:0;overflow:hidden}
+  .bufs{display:flex;height:100%;overflow-x:auto}
+  .buf{display:flex;align-items:center;gap:8px;padding:0 14px;height:100%;color:var(--dim);border-right:1px solid var(--line);cursor:pointer;white-space:nowrap;font-size:12.5px}
+  .buf:hover{color:var(--fg)}
+  .buf.active{background:var(--bg);color:var(--fg-bright);box-shadow:inset 0 -2px 0 var(--blue)}
+  .buf .mod{color:var(--blue);font-size:8px}
+  .buf .x{opacity:.45;font-size:13px}
+  .buf .x:hover{opacity:1;color:var(--red)}
+  .tabline-right{margin-left:auto;padding:0 14px;color:var(--dim);font-size:11.5px;white-space:nowrap}
+
+  /* ---- window region ---- */
+  .win{flex:1;display:flex;min-height:0}
+
+  /* nvim-tree */
+  .tree-pane{width:252px;background:#15151d;border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+  .tree-head{padding:8px 14px;color:var(--teal);font-size:11px;letter-spacing:.1em;border-bottom:1px solid var(--line);white-space:nowrap}
+  .tree-head b{color:var(--dim);font-weight:400}
+  .tree{padding:6px 0;overflow-y:auto}
+  .row{display:flex;align-items:center;gap:7px;padding:2px 14px;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--fg)}
+  .row:hover{background:var(--bg3)}
+  .row.sel{background:#28304a;color:var(--fg-bright)}
+  .row .chev{width:10px;color:var(--teal);transition:.15s}
+  .row.open .chev{transform:rotate(90deg)}
+  .children{overflow:hidden}
+  .children .row{padding-left:30px}
+  .fi{width:14px;height:14px;flex-shrink:0}
+  .ext-md{color:var(--blue)}.ext-tsx{color:var(--cyan)}.ext-py{color:var(--yellow)}.ext-pdf{color:var(--red)}
+
+  /* buffer */
+  .bufcol{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .winbar{padding:4px 16px;color:var(--dim);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line);background:var(--bg)}
+  .winbar b{color:var(--fg)}
+  .buffer{flex:1;overflow:auto;background:var(--bg)}
+  .code{counter-reset:line;padding:8px 0 28px;min-height:100%}
+  .line{display:grid;grid-template-columns:50px 1fr;min-height:21px}
+  .line::before{content:counter(line);counter-increment:line;color:#3b4261;text-align:right;padding-right:16px;user-select:none;font-size:12.5px}
+  .line .c{padding-right:24px;white-space:pre-wrap;word-break:break-word}
+  .line:hover::before{color:var(--dim)}
+  .buf-tilde{color:#3b4261;height:21px;padding-left:16px;font-size:12.5px;user-select:none}
+
+  /* syntax colors */
+  .k{color:var(--purple)}.fn{color:var(--blue)}.str{color:var(--green)}.num{color:var(--orange)}
+  .com{color:var(--dim);font-style:italic}.cls{color:var(--teal)}.prop{color:var(--cyan)}
+  .op{color:#89ddff}.kw2{color:var(--red)}.cst{color:var(--orange)}.tag{color:var(--red)}
+  .h1{color:var(--fg-bright);font-weight:700;font-size:15px}.h2{color:var(--blue);font-weight:700}
+  .badge{color:var(--yellow)}.link{color:var(--cyan);text-decoration:underline;cursor:pointer}
+
+  /* welcome hero */
+  .hero{padding:44px 54px;font-family:'JetBrains Mono',monospace}
+  .hero .kicker{color:var(--green);font-size:13px}
+  .hero h1{font-family:'Unbounded',sans-serif;font-size:clamp(30px,4.8vw,56px);line-height:1.05;letter-spacing:-.02em;color:var(--fg-bright);margin:16px 0 10px;font-weight:700}
+  .hero h1 .accent{color:var(--blue)}
+  .hero .type{color:var(--purple);font-size:clamp(16px,2.4vw,24px);height:1.4em}
+  .hero .type .cur{color:var(--fg-bright);animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .hero p{max-width:560px;color:var(--fg);margin-top:22px;font-size:14px;line-height:1.7}
+  .stats{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+  .stat{border:1px solid var(--line);border-radius:10px;padding:14px 18px;background:var(--bg2);min-width:104px}
+  .stat .n{font-family:'Unbounded',sans-serif;font-size:26px;color:var(--blue);font-weight:800}
+  .stat .l{color:var(--dim);font-size:11px;margin-top:2px;letter-spacing:.05em}
+  .hint{margin-top:34px;color:var(--dim);font-size:13px}
+  .hint b{color:var(--green)}
+  .hint .cmd{color:var(--yellow)}
+
+  /* inline demo video */
+  .demo{margin:26px 50px 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg2);max-width:760px;box-shadow:0 18px 40px -24px rgba(0,0,0,.6)}
+  .demo .dhead{display:flex;align-items:center;gap:9px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--fg)}
+  .demo .dhead .play{color:var(--red);font-size:11px}
+  .demo .dhead .r{margin-left:auto;color:var(--dim);font-size:11px;letter-spacing:.06em}
+  .demo .vid{position:relative;padding-top:56.25%;height:0;background:#000}
+  .demo .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .demo .dfoot{padding:9px 14px;color:var(--dim);font-size:11.5px;border-top:1px solid var(--line)}
+
+  /* résumé (PDF) viewer */
+  .pdfwrap{margin:0 24px 24px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg2)}
+  .pdfbar{display:flex;align-items:center;gap:9px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--fg)}
+  .pdfbar .ic{color:var(--red)}
+  .pdfbar .r{margin-left:auto;display:flex;gap:9px}
+  .pdfbar .btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 11px;border-radius:7px;border:1px solid var(--line);color:var(--fg);text-decoration:none;cursor:pointer;transition:.18s}
+  .pdfbar .btn:hover{border-color:var(--blue);color:var(--blue)}
+  .pdfbar .btn.primary{background:var(--blue);color:#0b0d16;border-color:var(--blue);font-weight:600}
+  .pdfbar .btn.primary:hover{background:#9bb8ff;color:#0b0d16}
+  .pdfview{width:100%;height:76vh;border:0;background:#525659;display:block}
+
+  /* ---- lualine status line ---- */
+  .statusline{display:flex;align-items:stretch;height:24px;font-size:12px;background:var(--bg2);border-top:1px solid var(--line);flex-shrink:0;overflow:hidden}
+  .statusline .sl{display:flex;align-items:center;padding:0 12px;white-space:nowrap;gap:6px}
+  .statusline .mode{background:var(--blue);color:#16161e;font-weight:700;letter-spacing:.09em}
+  .statusline .mode.cmd{background:var(--green)}
+  .statusline .b{background:#2a2f46;color:var(--fg-bright)}
+  .statusline .c{flex:1;background:transparent}
+  .statusline .a{background:var(--blue);color:#16161e;font-weight:600}
+  .statusline .avail{color:var(--green)}
+  .statusline .avail .pulse{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(158,206,106,.55)}70%{box-shadow:0 0 0 7px rgba(158,206,106,0)}100%{box-shadow:0 0 0 0 rgba(158,206,106,0)}}
+
+  /* ---- command line + messages ---- */
+  .cmdarea{height:186px;background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;flex-shrink:0}
+  .msg{flex:1;overflow-y:auto;padding:10px 14px;font-size:12.5px;line-height:1.6}
+  .msg .l{white-space:pre-wrap;word-break:break-word}
+  .msg .colon{color:var(--fg-bright)}
+  .msg .pth{color:var(--blue)}
+  .msg .ok{color:var(--fg)}
+  .msg .mut{color:var(--dim)}
+  .msg .acc{color:var(--yellow)}
+  .msg .err{color:var(--red)}
+  .msg a{color:var(--cyan)}
+  .cmdline{display:flex;align-items:center;gap:7px;padding:8px 14px;border-top:1px solid var(--line)}
+  .cmdline .colon{color:var(--fg-bright);font-weight:700}
+  .cmdline input{background:transparent;border:none;outline:none;color:var(--fg-bright);font-family:inherit;font-size:13px;flex:1;caret-color:var(--green)}
+
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2a2e42;border-radius:6px;border:3px solid transparent;background-clip:content-box}
+  ::-webkit-scrollbar-thumb:hover{background:#3b4261;background-clip:content-box}
+
+  .mnav,.mob-only{display:none}
+  @media(max-width:860px){
+    html,body{height:auto}
+    .app{height:100vh;height:100dvh}
+    .tabline,.tree-pane,.cmdarea{display:none}
+    .winbar{padding:7px 14px;font-size:11px}
+    .code{padding:6px 0 20px}
+    .line{grid-template-columns:30px 1fr;min-height:19px}
+    .line::before{font-size:10.5px;padding-right:8px}
+    .line .c{padding-right:12px;font-size:12px}
+    .buf-tilde{display:none}
+    .h1{font-size:14px}
+    .hero{padding:30px 20px 24px}
+    .hero h1{font-size:clamp(30px,10vw,44px)}
+    .hero .type{font-size:16px;min-height:1.4em;height:auto}
+    .hero p{font-size:13.5px;margin-top:18px}
+    .stats{gap:10px;margin-top:24px}
+    .stat{flex:1;min-width:0;padding:12px}
+    .stat .n{font-size:22px}
+    .stat .l{font-size:9.5px}
+    .desk-only{display:none}
+    .mob-only{display:inline}
+    .demo{margin:18px 12px 12px}
+    .pdfwrap{margin:12px}
+    .pdfbar{flex-wrap:wrap}
+    .pdfbar .r{margin-left:0;width:100%}
+    .pdfbar .btn{flex:1;justify-content:center;padding:10px 11px;font-size:13px}
+    .pdfview{height:65vh}
+    .statusline{height:22px;font-size:10.5px}
+    .statusline .sl{padding:0 9px}
+    #sl-ft,#sl-pos{display:none}
+    .mnav{display:flex;gap:8px;overflow-x:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);flex-shrink:0;scrollbar-width:none}
+    .mnav::-webkit-scrollbar{display:none}
+    .chip{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg2);color:var(--fg);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+    .chip .d{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.8}
+    .chip.active{border-color:var(--blue);color:var(--fg-bright);background:#28304a}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TABLINE / BUFFERLINE -->
+  <div class="tabline">
+    <div class="bufs" id="tabs"></div>
+    <div class="tabline-right">~/dylan-matthews · © 2026</div>
+  </div>
+
+  <!-- WINDOW -->
+  <div class="win">
+    <!-- nvim-tree -->
+    <div class="tree-pane">
+      <div class="tree-head">▾ <b>~/</b>dylan-matthews</div>
+      <div class="tree" id="tree">
+        <div class="row" data-file="welcome"><svg class="fi ext-tsx" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>welcome.tsx</span></div>
+        <div class="row" data-file="about"><svg class="fi ext-md" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>about.md</span></div>
+        <div class="folder">
+          <div class="row open" data-toggle><span class="chev">▸</span><svg class="fi" viewBox="0 0 24 24" fill="#7aa2f7"><path d="M3 5h6l2 2h10v12H3z"/></svg><span>experience</span></div>
+          <div class="children">
+            <div class="row" data-file="internship"><svg class="fi ext-md" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>snowflake.md</span></div>
+          </div>
+        </div>
+        <div class="folder">
+          <div class="row open" data-toggle><span class="chev">▸</span><svg class="fi" viewBox="0 0 24 24" fill="#7aa2f7"><path d="M3 5h6l2 2h10v12H3z"/></svg><span>projects</span></div>
+          <div class="children">
+            <div class="row" data-file="wakemate"><svg class="fi ext-py" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>wakemate.py</span></div>
+            <div class="row" data-file="yagetme"><svg class="fi ext-py" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>yagetme.py</span></div>
+            <div class="row" data-file="chillguy"><svg class="fi ext-tsx" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>chillguy.tsx</span></div>
+          </div>
+        </div>
+        <div class="row" data-file="contact"><svg class="fi ext-tsx" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>contact.tsx</span></div>
+        <div class="row" data-file="resume"><svg class="fi ext-pdf" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="3" width="16" height="18" rx="2"/></svg><span>resume.pdf</span></div>
+      </div>
+    </div>
+
+    <!-- buffer -->
+    <div class="bufcol">
+      <div class="winbar" id="crumb"></div>
+      <div class="buffer" id="editor"></div>
+    </div>
+  </div>
+
+  <!-- STATUS LINE (lualine) -->
+  <div class="statusline">
+    <div class="sl mode" id="sl-mode">NORMAL</div>
+    <div class="sl b" id="sl-file">welcome.tsx</div>
+    <div class="sl c"></div>
+    <div class="sl avail"><span class="pulse"></span> available for full-time</div>
+    <div class="sl b" id="sl-ft">typescriptreact</div>
+    <div class="sl a" id="sl-pos">ln 1:1</div>
+  </div>
+
+  <!-- COMMAND LINE + MESSAGES -->
+  <div class="cmdarea">
+    <div class="msg" id="term">
+      <div class="l"><span class="mut">" This whole page is (pretending to be) neovim. Type </span><span class="acc">:help</span><span class="mut"> and hit &lt;Enter&gt;. Try </span><span class="acc">:projects</span><span class="mut">, </span><span class="acc">:open about</span><span class="mut">, </span><span class="acc">:whoami</span><span class="mut">.</span></div>
+      <div class="l">&nbsp;</div>
+    </div>
+    <div class="cmdline">
+      <span class="colon">:</span>
+      <input id="cmd" autocomplete="off" spellcheck="false" placeholder="type a command, like help, ls, or open wakemate" />
+    </div>
+  </div>
+
+  <!-- MOBILE FILE PICKER -->
+  <nav class="mnav" id="mnav" aria-label="Sections"></nav>
+</div>
+
+<script>
+/* ---------------- helpers ---------------- */
+const L = (html)=>`<div class="line"><span class="c">${html}</span></div>`;
+const blank = L('&nbsp;');
+const demo = (id, cap)=>`<div class="demo">
+  <div class="dhead"><span class="play">▶</span> demo.mp4 <span class="r">LIVE WALKTHROUGH</span></div>
+  <div class="vid"><iframe loading="lazy" src="https://www.youtube-nocookie.com/embed/${id}" title="${cap}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+  <div class="dfoot">${cap} &nbsp;·&nbsp; <a class="link" href="https://youtu.be/${id}" target="_blank">open on YouTube ↗</a></div>
+</div>`;
+
+const FILES = {
+  welcome:{
+    title:'welcome.tsx', lang:'TypeScript React', crumb:'~/dylan-matthews › <b>welcome.tsx</b>',
+    render:()=>`<div class="hero">
+      <div class="kicker">// applied AI intern @ Snowflake · swe / data science</div>
+      <h1>Dylan <span class="accent">Matthews</span></h1>
+      <div class="type"><span id="tw"></span><span class="cur">▋</span></div>
+      <p><span style="color:var(--fg-bright)">Applied AI intern at Snowflake.</span> I'm an Applied Math student at San Jose State who mostly writes Python and likes building things with AI and data. I do a lot of hackathons, and I like making stuff that still works once real people start using it.</p>
+      <div class="stats">
+        <div class="stat"><div class="n">5</div><div class="l">YEARS CODING</div></div>
+        <div class="stat"><div class="n">8+</div><div class="l">PROJECTS</div></div>
+        <div class="stat"><div class="n">4</div><div class="l">HACKATHONS</div></div>
+      </div>
+      <div class="hint"><span class="mob-only">↳ Tap a file below to look around (projects, Snowflake, résumé).</span><span class="desk-only">↳ Click around the file tree, or use the <b>: command line</b> at the bottom. Try <span class="cmd">:projects</span>, <span class="cmd">:open snowflake</span>, or <span class="cmd">:help</span>.</span></div>
+    </div>`
+  },
+  about:{
+    title:'about.md', lang:'Markdown', crumb:'~/dylan-matthews › <b>about.md</b>',
+    render:()=>[
+      L('<span class="h1"># About</span>'),blank,
+      L('Hi, I\'m <span class="h2">Dylan Matthews</span>. I\'m an Applied Math major at SJSU,'),
+      L('based in <span class="prop">San Jose, CA</span>. Most of what I build mixes AI, data,'),
+      L('and real-time stuff like voice and video, and I like working on'),
+      L('projects that people would actually use.'),blank,
+      L('<span class="h2">## Education</span>'),blank,
+      L('<span class="prop">San Jose State University</span>'),
+      L('B.S. Applied Mathematics (Discrete Math), Minor in Computer Science'),
+      L('<span class="com"># graduating December 2026</span>'),blank,
+      L('<span class="h2">## What I do</span>'),blank,
+      L('<span class="op">-</span> Full-stack web apps (React, Node, FastAPI, Flask)'),
+      L('<span class="op">-</span> Applied AI: LLM agents, RAG, semantic search, vector databases'),
+      L('<span class="op">-</span> Data engineering and ML: PyTorch, data pipelines, fine-tuning models'),
+      L('<span class="op">-</span> Leading teams: founder, ML lead, and I do a lot of hackathons'),blank,
+      L('<span class="h2">## Skills</span>'),blank,
+      L('<span class="prop">Languages</span>&nbsp;&nbsp;&nbsp;Python · Java · SQL (Postgres) · JavaScript · C++ · Go · Ruby · R · Bash'),
+      L('<span class="prop">AI / Data</span>&nbsp;&nbsp;&nbsp;PyTorch · TensorFlow · LLM Agents · RAG · Semantic Search · Vector DBs'),
+      L('<span class="prop">Frameworks</span>&nbsp;&nbsp;React · Node.js · FastAPI · Flask · JUnit'),
+      L('<span class="prop">Tools</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Git · Linux · GCP · Jupyter · Cursor · VS Code'),blank,
+      L('<span class="h2">## Right now</span>'),blank,
+      L('Graduating <span class="prop">December 2026</span> and looking for <span class="badge">full-time SWE or Data Science</span> roles.'),
+    ].join('')
+  },
+  wakemate:{
+    title:'wakemate.py', lang:'Python', crumb:'~/dylan-matthews › projects › <b>wakemate.py</b>',
+    render:()=>[
+      L('<span class="com">"""</span>'),
+      L('<span class="com">WakeMate: real-time drowsiness detection with an AI voice co-pilot.</span>'),
+      L('<span class="com">&nbsp;</span>'),
+      L('<span class="com">1st place out of 130+ teams, Best Hack for Social Good</span>'),
+      L('<span class="com">HackDavis 2025 at UC Davis, April 2025. Team of 4, built in 24 hours.</span>'),
+      L('<span class="com">links: <a class="link" href="https://github.com/Michaelhamaty/WakeMate" target="_blank">github.com/Michaelhamaty/WakeMate</a>  ·  <a class="link" href="https://devpost.com/software/wakemate" target="_blank">devpost</a>  ·  <a class="link" href="https://youtu.be/prp1MuAD5eQ" target="_blank">▶ demo</a></span>'),
+      L('<span class="com">"""</span>'),blank,
+      L('<span class="k">from</span> <span class="cls">wakemate</span> <span class="k">import</span> <span class="cls">VisionPipeline</span>, <span class="cls">VoiceCoPilot</span>'),
+      L('<span class="k">import</span> <span class="cls">torch</span>'),blank,
+      L('<span class="com"># ── The problem ──────────────────────────────────────────────</span>'),
+      L('<span class="com"># Drowsy driving kills thousands of people every year. Detecting it</span>'),
+      L('<span class="com"># wasn\'t enough for us. We wanted something that would actually talk</span>'),
+      L('<span class="com"># to you and keep you awake, using just a webcam.</span>'),blank,
+      L('<span class="fn">wakemate</span> <span class="op">=</span> {'),
+      L('&nbsp;&nbsp;<span class="str">"what"</span>:&nbsp;&nbsp;<span class="str">"Detects drowsiness from a webcam and talks to you when you start nodding off"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"award"</span>: <span class="str">"1st out of 130+ teams, Best Hack for Social Good"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"stack"</span>: [<span class="str">"Python"</span>, <span class="str">"PyTorch"</span>, <span class="str">"OpenCV"</span>, <span class="str">"Dlib"</span>, <span class="str">"Flask"</span>, <span class="str">"Gemini"</span>, <span class="str">"ElevenLabs"</span>],'),
+      L('}'),blank,
+      L('<span class="com"># ── My role: the ML model (4-person team) ────────────────────</span>'),
+      L('<span class="prop">my_work</span> <span class="op">=</span> ['),
+      L('&nbsp;&nbsp;<span class="str">"Built the drowsiness classifier in PyTorch (started with a basic CNN, moved to ResNet-18)"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Collected and labeled our own webcam dataset to fix accuracy on real webcams"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Fine-tuned ResNet-18 so it held up in different lighting and on different eye shapes"</span>,'),
+      L(']'),blank,
+      L('<span class="com"># ── How it works ─────────────────────────────────────────────</span>'),
+      L('<span class="k">class</span> <span class="cls">VisionPipeline</span>:'),
+      L('&nbsp;&nbsp;<span class="com"># OpenCV + Dlib landmarks → eye/mouth crops → ResNet-18 classifier</span>'),
+      L('&nbsp;&nbsp;<span class="prop">model</span>&nbsp;&nbsp;<span class="op">=</span> <span class="str">"ResNet-18"</span>&nbsp;&nbsp;<span class="com"># fine-tuned on our own webcam dataset</span>'),
+      L('&nbsp;&nbsp;<span class="prop">tracks</span> <span class="op">=</span> [<span class="str">"eye closure"</span>, <span class="str">"yawning"</span>]'),blank,
+      L('&nbsp;&nbsp;<span class="k">def</span> <span class="fn">on_drowsy</span>(<span class="prop">self</span>, <span class="prop">state</span>):'),
+      L('&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">tip</span> <span class="op">=</span> <span class="fn">gemini</span>(<span class="fn">context</span>(<span class="prop">state</span>))&nbsp;&nbsp;<span class="com"># "Hey, maybe grab a coffee?"</span>'),
+      L('&nbsp;&nbsp;&nbsp;&nbsp;<span class="fn">speak</span>(<span class="cls">elevenlabs</span>.<span class="fn">tts</span>(<span class="prop">tip</span>))&nbsp;&nbsp;&nbsp;&nbsp;<span class="com"># reads it out loud</span>'),blank,
+      L('<span class="com"># ── The hard part ────────────────────────────────────────────</span>'),
+      L('<span class="com"># Our open vs. closed eye detection kept failing with bad lighting</span>'),
+      L('<span class="com"># and different eye shapes. We ended up collecting and labeling our</span>'),
+      L('<span class="com"># own webcam data and fine-tuning ResNet-18 on it, which helped a lot.</span>'),blank,
+      L('<span class="com"># ── What\'s next ───────────────────────────────────────────────</span>'),
+      L('<span class="prop">roadmap</span> <span class="op">=</span> ['),
+      L('&nbsp;&nbsp;<span class="str">"Turn it into a desktop app or browser extension"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Track fatigue over time and support more languages"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Run it on edge devices or actual car hardware"</span>,'),
+      L(']'),
+    ].join('') + demo('prp1MuAD5eQ','WakeMate, HackDavis 2025 demo')
+  },
+  yagetme:{
+    title:'yagetme.py', lang:'Python', crumb:'~/dylan-matthews › projects › <b>yagetme.py</b>',
+    render:()=>[
+      L('<span class="com">"""</span>'),
+      L('<span class="com">YaGetMe AI: two-way voice translation for live phone calls.</span>'),
+      L('<span class="com">&nbsp;</span>'),
+      L('<span class="com">Each person talks in their own language and hears the other person in</span>'),
+      L('<span class="com">theirs, with only a small delay. No app needed and it works with any number.</span>'),
+      L('<span class="com">&nbsp;</span>'),
+      L('<span class="com">February 2026. Team of 4. Supports 25+ languages.</span>'),
+      L('<span class="com">links: <a class="link" href="https://github.com/leo-kildani/YaGetMeAI" target="_blank">github.com/leo-kildani/YaGetMeAI</a>  ·  <a class="link" href="https://devpost.com/software/yagetme-ai" target="_blank">devpost</a>  ·  <a class="link" href="https://youtu.be/1QBvIkl7gV4" target="_blank">▶ demo</a></span>'),
+      L('<span class="com">"""</span>'),blank,
+      L('<span class="k">from</span> <span class="cls">fastapi</span> <span class="k">import</span> <span class="cls">FastAPI</span>, <span class="cls">WebSocket</span>'),
+      L('<span class="k">from</span> <span class="cls">pipeline</span> <span class="k">import</span> <span class="cls">Parakeet</span>, <span class="cls">translate</span>, <span class="cls">ElevenLabs</span>'),blank,
+      L('<span class="com"># ── Why we built it (this one\'s personal) ────────────────────</span>'),
+      L('<span class="com"># My parents speak Malayalam, and I\'ve watched them deal with awkward</span>'),
+      L('<span class="com"># three-way calls, rushed interpreters, or just give up when a service</span>'),
+      L('<span class="com"># doesn\'t support their language. Everyone on our team had a similar</span>'),
+      L('<span class="com"># story with their families (Vietnamese, Arabic, Spanish). We wanted</span>'),
+      L('<span class="com"># the two people on the call to be able to just talk to each other.</span>'),blank,
+      L('<span class="fn">yagetme</span> <span class="op">=</span> {'),
+      L('&nbsp;&nbsp;<span class="str">"what"</span>:&nbsp;&nbsp;<span class="str">"Live two-way translation on regular phone calls"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"scale"</span>: <span class="str">"25+ languages, works for any kind of call (healthcare, government, legal, etc.)"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"stack"</span>: [<span class="str">"FastAPI"</span>, <span class="str">"WebSockets"</span>, <span class="str">"Twilio Media Streams"</span>, <span class="str">"NVIDIA Parakeet"</span>, <span class="str">"ElevenLabs"</span>, <span class="str">"OpenAI"</span>, <span class="str">"React"</span>],'),
+      L('}'),blank,
+      L('<span class="com"># ── The streaming pipeline ───────────────────────────────────</span>'),
+      L('<span class="k">async def</span> <span class="fn">translate_call</span>(<span class="prop">leg_a</span>, <span class="prop">leg_b</span>):'),
+      L('&nbsp;&nbsp;<span class="prop">audio</span> <span class="op">=</span> <span class="fn">twilio_media_stream</span>(<span class="prop">leg_a</span>)&nbsp;&nbsp;<span class="com"># persistent WS audio, both legs</span>'),
+      L('&nbsp;&nbsp;<span class="prop">text</span>&nbsp;&nbsp;<span class="op">=</span> <span class="cls">Parakeet</span>.<span class="fn">stream_asr</span>(<span class="prop">audio</span>)&nbsp;&nbsp;<span class="com"># multilingual ASR, 25 langs</span>'),
+      L('&nbsp;&nbsp;<span class="prop">out</span>&nbsp;&nbsp;&nbsp;<span class="op">=</span> <span class="fn">translate</span>(<span class="prop">text</span>, <span class="prop">to</span><span class="op">=</span><span class="prop">leg_b</span>.<span class="prop">lang</span>)&nbsp;&nbsp;<span class="com"># NMT, both directions</span>'),
+      L('&nbsp;&nbsp;<span class="fn">speak</span>(<span class="cls">ElevenLabs</span>.<span class="fn">tts</span>(<span class="prop">out</span>), <span class="prop">to</span><span class="op">=</span><span class="prop">leg_b</span>)&nbsp;&nbsp;<span class="com"># stream speech back</span>'),
+      L('&nbsp;&nbsp;<span class="fn">summarize</span>(<span class="prop">text</span>)&nbsp;&nbsp;<span class="com"># post-call: OpenAI summary + transcript</span>'),blank,
+      L('<span class="com"># ── Why it was hard ──────────────────────────────────────────</span>'),
+      L('<span class="com"># Latency was the hardest part by far. If there\'s a long delay it</span>'),
+      L('<span class="com"># feels like leaving voicemails back and forth. We cut down buffering,</span>'),
+      L('<span class="com"># played with chunk sizes, and dealt with a lot of jitter. We rewrote</span>'),
+      L('<span class="com"># the streaming layer a few times before Twilio Media Streams gave us</span>'),
+      L('<span class="com"># stable two-way audio on both ends of the call.</span>'),blank,
+      L('<span class="com"># ── My role: the AI pipeline (team of 4) ─────────────────────</span>'),
+      L('<span class="prop">my_work</span> <span class="op">=</span> ['),
+      L('&nbsp;&nbsp;<span class="str">"Built the streaming translation pipeline: ASR (Parakeet) → NMT → ElevenLabs TTS"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Worked on latency: buffering, chunk sizes, backpressure"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"After the call: OpenAI summaries, transcripts, and auto language detection"</span>,'),
+      L(']'),blank,
+      L('<span class="com"># ── What\'s next ──────────────────────────────────────────────</span>'),
+      L('<span class="prop">roadmap</span> <span class="op">=</span> ['),
+      L('&nbsp;&nbsp;<span class="str">"Handle background noise, people talking over each other, accents, and switching languages mid-sentence"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Better turn-taking so people can interrupt each other naturally"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Medical and legal vocab, plus hiding sensitive info in transcripts"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Make it work for any business that takes phone calls"</span>,'),
+      L(']'),
+    ].join('') + demo('1QBvIkl7gV4','YaGetMe AI, live call translation demo')
+  },
+  chillguy:{
+    title:'chillguy.tsx', lang:'TypeScript React', crumb:'~/dylan-matthews › projects › <b>chillguy.tsx</b>',
+    render:()=>[
+      L('<span class="com">/**</span>'),
+      L('<span class="com"> * ChillGuy.AI: an AI that calls you to check in on your mental health.</span>'),
+      L('<span class="com"> * It calls at times you pick and walks you through breathing exercises.</span>'),
+      L('<span class="com"> *</span>'),
+      L('<span class="com"> * 2nd place out of 50+ teams at Hack 4 Humanity, Santa Clara University</span>'),
+      L('<span class="com"> * February 2025, team project</span>'),
+      L('<span class="com"> * links: <a class="link" href="https://github.com/ibix16/ChillGuy.ai" target="_blank">github.com/ibix16/ChillGuy.ai</a> · <a class="link" href="https://devpost.com/software/chillguy-ai" target="_blank">devpost</a> · <a class="link" href="https://youtu.be/4IguuqLbyos" target="_blank">▶ demo</a></span>'),
+      L('<span class="com"> */</span>'),blank,
+      L('<span class="k">export const</span> <span class="fn">chillguy</span> <span class="op">=</span> {'),
+      L('&nbsp;&nbsp;<span class="prop">what</span>:&nbsp;&nbsp;<span class="str">"Calls you at times you pick and leads breathing exercises and check-ins"</span>,'),
+      L('&nbsp;&nbsp;<span class="prop">stack</span>: [<span class="str">"Fastify"</span>, <span class="str">"MongoDB"</span>, <span class="str">"React"</span>, <span class="str">"Twilio"</span>, <span class="str">"ElevenLabs"</span>, <span class="str">"Google OAuth"</span>],'),
+      L('};'),blank,
+      L('<span class="com">// What I owned</span>'),
+      L('<span class="k">const</span> <span class="prop">my_work</span> <span class="op">=</span> ['),
+      L('&nbsp;&nbsp;<span class="str">"Backend in Fastify and MongoDB, with REST APIs for auth, scheduling, and storage"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"Set up Google OAuth for login"</span>,'),
+      L('&nbsp;&nbsp;<span class="str">"React frontend for scheduling calls and changing your settings"</span>,'),
+      L('];'),blank,
+      L('<span class="com">// I mostly worked on the backend and full-stack side for this one.</span>'),
+    ].join('') + demo('4IguuqLbyos','ChillGuy.AI, Hack 4 Humanity demo')
+  },
+  internship:{
+    title:'snowflake.md', lang:'Markdown', crumb:'~/dylan-matthews › experience › <b>snowflake.md</b>',
+    render:()=>[
+      L('<span class="h1"># Snowflake: Applied AI Technical Intern</span>'),blank,
+      L('<span class="badge">Menlo Park, CA</span> · <span class="com">Jan to May 2026</span> · <span class="badge">Academia team</span>'),blank,
+      L('<span class="h2">## The team</span>'),blank,
+      L('The Academia team\'s goal is to get <span class="prop">college and high school students</span>'),
+      L('using Snowflake. I worked on <span class="prop">applied AI and data engineering</span> for the'),
+      L('team, and I also wrote a public tutorial for students.'),blank,
+      L('<span class="h2">## What I built</span>'),blank,
+      L('<span class="op">-</span> <span class="prop">NLP analytics chatbot</span> built on <span class="cls">Snowflake Intelligence</span>. The team'),
+      L('&nbsp;&nbsp;can ask questions about platform data <span class="prop">in plain English</span> instead of'),
+      L('&nbsp;&nbsp;writing SQL by hand.'),blank,
+      L('<span class="op">-</span> <span class="prop">Data cleaning pipelines</span> using <span class="cls">Cortex AI</span> functions. Filled in'),
+      L('&nbsp;&nbsp;<span class="num">1,000+</span> missing state/province values, standardized <span class="num">1,700+</span> institution'),
+      L('&nbsp;&nbsp;names, and classified <span class="num">1,500+</span> users by role.'),blank,
+      L('<span class="op">-</span> <span class="prop">Semantic View</span> with <span class="num">5+</span> tables, <span class="num">30+</span> dimensions, and <span class="num">15+</span> metrics.'),
+      L('&nbsp;&nbsp;Added synonyms and guardrails so the chatbot gave more reliable answers'),
+      L('&nbsp;&nbsp;and <span class="prop">hallucinated less</span>.'),blank,
+      L('<span class="op">-</span> <span class="prop">Combined dataset</span> merging <span class="cls">Marketo</span> intake data with <span class="cls">Seertech</span> learning data.'),
+      L('&nbsp;&nbsp;Cut null values by <span class="num">90%+</span> in the important fields using entity resolution,'),
+      L('&nbsp;&nbsp;lookup tables, and LLM classification.'),blank,
+      L('<span class="h2">## Public tutorial</span>'),blank,
+      L('I wrote the <span class="prop">Snowflake Academia Spring Project</span>, a public tutorial where'),
+      L('students build a <span class="prop">healthcare AI agent in about an hour</span>. It uses'),
+      L('<span class="cls">Cortex Analyst</span> (semantic layer) and <span class="cls">Cortex Search</span> (RAG), hooked up'),
+      L('to an agent in <span class="cls">Snowflake Intelligence</span>.'),blank,
+      L('&nbsp;&nbsp;↳ <a class="link" href="https://github.com/dylanmatthews720/snowflake_spring_project" target="_blank">github.com/dylanmatthews720/snowflake_spring_project</a>'),
+      L('&nbsp;&nbsp;↳ <a class="link" href="https://www.linkedin.com/feed/update/urn:li:activity:7439423549028708352/" target="_blank">LinkedIn announcement ↗</a>'),blank,
+      L('<span class="h2">## Stack</span>'),blank,
+      L('<span class="badge">Snowflake</span> <span class="badge">Cortex AI</span> <span class="badge">Cortex Analyst</span> <span class="badge">Cortex Search</span> <span class="badge">Snowflake Intelligence</span>'),
+      L('<span class="badge">SQL</span> <span class="badge">Python</span> <span class="badge">Marketo</span> <span class="badge">Seertech</span>'),
+    ].join('')
+  },
+  contact:{
+    title:'contact.tsx', lang:'TypeScript React', crumb:'~/dylan-matthews › <b>contact.tsx</b>',
+    render:()=>[
+      L('<span class="k">export default function</span> <span class="fn">Contact</span>() {'),
+      L('&nbsp;&nbsp;<span class="k">return</span> ('),
+      L('&nbsp;&nbsp;&nbsp;&nbsp;<span class="op">&lt;</span><span class="cls">Reach</span><span class="op">&gt;</span>'),
+      L('&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">email</span>=<span class="str">"<a class="link" href="mailto:matthewsdylan30@gmail.com">matthewsdylan30@gmail.com</a>"</span>'),
+      L('&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="prop">linkedin</span>=<span class="str">"<a class="link" href="https://www.linkedin.com/in/dylanmatthews0/" target="_blank">linkedin.com/in/dylanmatthews0</a>"</span>'),
+      L('&nbsp;&nbsp;&nbsp;&nbsp;<span class="op">/&gt;</span>'),
+      L('&nbsp;&nbsp;);'),
+      L('}'),blank,
+      L('<span class="com">// email is the fastest way to reach me</span>'),
+    ].join('')
+  },
+  resume:{
+    title:'resume.pdf', lang:'PDF', crumb:'~/dylan-matthews › <b>resume.pdf</b>',
+    render:()=>`<div class="pdfwrap">
+      <div class="pdfbar">
+        <span class="ic">▸</span> Dylan-Matthews-Resume.pdf
+        <span class="r">
+          <a class="btn primary" href="Dylan-Matthews-Resume.pdf" download="Dylan-Matthews-Resume.pdf">⤓ Download</a>
+          <a class="btn" href="Dylan-Matthews-Resume.pdf" target="_blank">↗ Open in new tab</a>
+        </span>
+      </div>
+      <iframe class="pdfview" src="Dylan-Matthews-Resume.pdf#toolbar=1&view=FitH" title="Dylan Matthews résumé"></iframe>
+    </div>`
+  },
+};
+
+const FT = {'Markdown':'markdown','Python':'python','TypeScript React':'typescriptreact','PDF':'pdf'};
+
+/* ---------------- buffer / bufferline state ---------------- */
+let openTabs = [];
+let activeFile = null;
+
+function renderTabs(){
+  document.getElementById('tabs').innerHTML = openTabs.map(f=>`
+    <div class="buf ${f===activeFile?'active':''}" data-tab="${f}">
+      <span class="mod">●</span>${FILES[f].title}
+      <span class="x" data-close="${f}">×</span>
+    </div>`).join('');
+}
+
+function fillTildes(){
+  if(activeFile==='welcome'||activeFile==='resume') return;
+  const ed=document.getElementById('editor'); const code=ed.querySelector('.code'); if(!code) return;
+  const n=Math.floor((ed.clientHeight - code.offsetHeight)/21);
+  for(let i=0;i<n;i++){ const t=document.createElement('div'); t.className='buf-tilde'; t.textContent='~'; code.appendChild(t); }
+}
+
+function openFile(name){
+  if(!FILES[name]) return false;
+  if(!openTabs.includes(name)) openTabs.push(name);
+  activeFile = name;
+  renderTabs();
+  const f = FILES[name];
+  document.getElementById('crumb').innerHTML = f.crumb;
+  document.getElementById('sl-file').textContent = f.title;
+  document.getElementById('sl-ft').textContent = FT[f.lang] || 'text';
+  document.getElementById('sl-pos').textContent = 'ln 1:1';
+  document.getElementById('editor').innerHTML = `<div class="code">${f.render()}</div>`;
+  document.querySelectorAll('.row[data-file]').forEach(r=>r.classList.toggle('sel', r.dataset.file===name));
+  document.getElementById('editor').scrollTop = 0;
+  if(typeof syncNav==='function') syncNav(name);
+  if(name==='welcome') typeWriter();
+  requestAnimationFrame(fillTildes);
+  return true;
+}
+
+function closeTab(name){
+  openTabs = openTabs.filter(t=>t!==name);
+  if(activeFile===name) activeFile = openTabs[openTabs.length-1] || null;
+  if(activeFile) openFile(activeFile);
+  else { document.getElementById('editor').innerHTML=''; document.getElementById('crumb').innerHTML=''; renderTabs(); }
+}
+
+/* ---------------- typing effect ---------------- */
+let twTimer;
+function typeWriter(){
+  const roles = ['building AI agents @ Snowflake.','turning data into decisions.','shipping at hackathons.','open to full-time SWE / DS roles.'];
+  const node = document.getElementById('tw'); if(!node) return;
+  clearInterval(twTimer);
+  let ri=0, ci=0, del=false;
+  twTimer = setInterval(()=>{
+    const cur = roles[ri];
+    node.textContent = cur.slice(0, ci);
+    if(!del && ci<cur.length) ci++;
+    else if(!del && ci===cur.length){ del=true; }
+    else if(del && ci>0) ci--;
+    else { del=false; ri=(ri+1)%roles.length; }
+  },del?40:70);
+}
+
+/* ---------------- tree + bufferline events ---------------- */
+document.getElementById('tree').addEventListener('click',e=>{
+  const tog = e.target.closest('[data-toggle]');
+  if(tog){ tog.classList.toggle('open'); const ch=tog.nextElementSibling; if(ch&&ch.classList.contains('children')) ch.style.display = tog.classList.contains('open')?'block':'none'; return; }
+  const row = e.target.closest('[data-file]');
+  if(row) openFile(row.dataset.file);
+});
+document.getElementById('tabs').addEventListener('click',e=>{
+  const c = e.target.closest('[data-close]'); if(c){ e.stopPropagation(); closeTab(c.dataset.close); return; }
+  const t = e.target.closest('[data-tab]'); if(t) openFile(t.dataset.tab);
+});
+
+/* ---------------- command line ---------------- */
+const term = document.getElementById('term');
+function print(html){ const d=document.createElement('div'); d.className='l'; d.innerHTML=html; term.appendChild(d); term.scrollTop=term.scrollHeight; }
+function echo(cmd){ print(`<span class="colon">:</span><span class="ok">${cmd}</span>`); }
+
+const FILE_ALIASES = {about:'about',welcome:'welcome',contact:'contact',resume:'resume',internship:'internship',snowflake:'internship','snowflake.md':'internship',experience:'internship',wakemate:'wakemate','wakemate.py':'wakemate','project-one':'wakemate','one':'wakemate',yagetme:'yagetme','yagetme.py':'yagetme','project-two':'yagetme','two':'yagetme',chillguy:'chillguy','chillguy.tsx':'chillguy','three':'chillguy'};
+
+const COMMANDS = {
+  help:()=>print(`<span class="acc">Commands</span> <span class="mut">(vim-style, the ":" is optional)</span>
+  <span class="acc">ls</span> / <span class="acc">projects</span>   list files
+  <span class="acc">experience</span>        my Snowflake internship
+  <span class="acc">open &lt;file&gt;</span>       open a buffer (about, snowflake, wakemate, yagetme, chillguy, contact, resume)
+  <span class="acc">about</span>             a quick intro
+  <span class="acc">whoami</span>            who is this
+  <span class="acc">stack</span>             what I build with
+  <span class="acc">resume</span>            open résumé  ·  <span class="acc">download</span>  save the PDF
+  <span class="acc">contact</span>           how to reach me
+  <span class="acc">clear</span>             clear messages  ·  <span class="acc">:q</span>  (go on, try it)`),
+  ls:()=>print('<span class="ok">about.md  welcome.tsx  contact.tsx  resume.pdf</span>\n<span class="pth">experience/</span>  <span class="ok">snowflake.md</span>\n<span class="pth">projects/</span>  <span class="ok">wakemate.py  yagetme.py  chillguy.tsx</span>'),
+  experience:()=>{ print('<span class="acc">Snowflake, Applied AI Technical Intern (Jan to May 2026)</span>'); print('<span class="ok">Built an NLP analytics chatbot and Cortex AI data pipelines for the Academia team.</span>'); print('<span class="mut">tip: :open snowflake</span>'); },
+  snowflake:()=>COMMANDS.experience(),
+  projects:()=>{ print('<span class="acc">Opening projects…</span>'); print('<span class="ok">1. wakemate.py    drowsiness detection with a voice assistant (1st of 130+ at HackDavis)</span>'); print('<span class="ok">2. yagetme.py     live phone call translation in 25+ languages</span>'); print('<span class="ok">3. chillguy.tsx   AI wellness check-in calls (2nd of 50+ at Hack 4 Humanity)</span>'); print('<span class="mut">tip: :open wakemate · see also :experience</span>'); },
+  whoami:()=>print('<span class="ok">dylan matthews. applied math student at sjsu, building software and doing some data science.</span>'),
+  stack:()=>print('<span class="ok">Python · PyTorch · FastAPI · React · Node · SQL · RAG · LLM agents · Snowflake</span>'),
+  about:()=>{ openFile('about'); print('<span class="acc">→ opened about.md</span>'); },
+  resume:()=>{ openFile('resume'); print('<span class="acc">→ opened resume.pdf (use the buttons up top, or type :download)</span>'); },
+  download:()=>{ const a=document.createElement('a'); a.href='Dylan-Matthews-Resume.pdf'; a.download='Dylan-Matthews-Resume.pdf'; document.body.appendChild(a); a.click(); a.remove(); print('<span class="acc">⤓ downloading Dylan-Matthews-Resume.pdf…</span>'); },
+  contact:()=>{ openFile('contact'); print('<span class="acc">→ opened contact.tsx. email: </span><a href="mailto:matthewsdylan30@gmail.com">matthewsdylan30@gmail.com</a>'); },
+  clear:()=>{ term.innerHTML=''; },
+  sudo:()=>print('<span class="err">nice try</span>'),
+  ll:()=>COMMANDS.ls(),
+  q:()=>print('<span class="err">E37: there\'s more to see</span> <span class="mut">try :ls instead</span>'),
+  'q!':()=>COMMANDS.q(), quit:()=>COMMANDS.q(),
+  wq:()=>print('<span class="acc">"portfolio" written. jk, there\'s nothing to save. try :ls</span>'),
+  x:()=>COMMANDS.wq(), w:()=>print('<span class="mut">it\'s already live</span>'), write:()=>COMMANDS.w(),
+  vim:()=>print('<span class="ok">neovim actually. Tokyo Night theme by folke</span>'), nvim:()=>COMMANDS.vim(),
+};
+
+function runCommand(raw){
+  let input = raw.trim(); if(!input) return;
+  if(input[0]===':') input = input.slice(1).trim();
+  if(!input) return;
+  echo(input);
+  const [cmd, ...rest] = input.split(/\s+/);
+  const arg = rest.join(' ').toLowerCase();
+  const c = cmd.toLowerCase();
+  if(c==='open'||c==='e'||c==='edit'){
+    const target = FILE_ALIASES[arg];
+    if(target){ openFile(target); print(`<span class="acc">→ opened ${FILES[target].title}</span>`); }
+    else print(`<span class="err">E447: can't find file "${arg||'?'}"</span> <span class="mut">try :ls</span>`);
+    return;
+  }
+  const fn = COMMANDS[c];
+  if(fn) fn();
+  else print(`<span class="err">E492: not a command: ${cmd}</span> <span class="mut">type :help</span>`);
+}
+
+const cmdInput = document.getElementById('cmd');
+const history=[]; let hi=-1;
+function setMode(m){ const el=document.getElementById('sl-mode'); el.textContent=m; el.classList.toggle('cmd', m!=='NORMAL'); }
+cmdInput.addEventListener('focus',()=>setMode('COMMAND'));
+cmdInput.addEventListener('blur',()=>setMode('NORMAL'));
+cmdInput.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){ const v=cmdInput.value; if(v.trim()){history.push(v);hi=history.length;} runCommand(v); cmdInput.value=''; }
+  else if(e.key==='ArrowUp'){ if(hi>0){hi--;cmdInput.value=history[hi];} e.preventDefault(); }
+  else if(e.key==='ArrowDown'){ if(hi<history.length-1){hi++;cmdInput.value=history[hi];} else {hi=history.length;cmdInput.value='';} e.preventDefault(); }
+  else if(e.key==='Escape'){ cmdInput.blur(); }
+});
+document.querySelector('.cmdarea').addEventListener('click',()=>cmdInput.focus());
+/* press ":" anywhere to jump to the command line, like vim */
+document.addEventListener('keydown',e=>{
+  if(document.activeElement!==cmdInput && e.key===':'){ cmdInput.focus(); e.preventDefault(); }
+});
+
+/* live cursor position in the status line */
+document.getElementById('editor').addEventListener('mousemove',e=>{
+  document.getElementById('sl-pos').textContent = `ln ${Math.ceil(e.offsetY/21)||1}:${Math.ceil(e.offsetX/8)||1}`;
+});
+
+/* ---------------- mobile file picker ---------------- */
+const NAV = [['welcome','home','var(--cyan)'],['about','about','var(--blue)'],['internship','snowflake','var(--blue)'],['wakemate','wakemate','var(--yellow)'],['yagetme','yagetme','var(--yellow)'],['chillguy','chillguy','var(--cyan)'],['contact','contact','var(--cyan)'],['resume','résumé','var(--red)']];
+const mnav = document.getElementById('mnav');
+mnav.innerHTML = NAV.map(([f,label,c])=>`<button class="chip" data-nav="${f}"><span class="d" style="color:${c}"></span>${label}</button>`).join('');
+mnav.addEventListener('click',e=>{ const b=e.target.closest('[data-nav]'); if(b) openFile(b.dataset.nav); });
+function syncNav(name){
+  mnav.querySelectorAll('.chip').forEach(b=>{
+    const on = b.dataset.nav===name; b.classList.toggle('active', on);
+    if(on && mnav.offsetParent) b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
+  });
+}
+
+/* boot */
+openFile('welcome');
+</script>
+</body>
+</html>
