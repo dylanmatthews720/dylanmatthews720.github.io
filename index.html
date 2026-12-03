@@ -534,16 +534,21 @@ let twTimer;
 function typeWriter(){
   const roles = ['building AI agents @ Snowflake.','turning data into decisions.','shipping at hackathons.','open to full-time SWE / DS roles.'];
   const node = document.getElementById('tw'); if(!node) return;
-  clearInterval(twTimer);
+  const TYPE_MS = 110, DELETE_MS = 55, HOLD_MS = 2000, NEXT_MS = 500;
+  clearTimeout(twTimer);
   let ri=0, ci=0, del=false;
-  twTimer = setInterval(()=>{
+  const step = ()=>{
+    if(!document.body.contains(node)) return;
     const cur = roles[ri];
     node.textContent = cur.slice(0, ci);
+    let wait = del ? DELETE_MS : TYPE_MS;
     if(!del && ci<cur.length) ci++;
-    else if(!del && ci===cur.length){ del=true; }
-    else if(del && ci>0) ci--;
-    else { del=false; ri=(ri+1)%roles.length; }
-  },del?40:70);
+    else if(!del){ del=true; wait=HOLD_MS; }
+    else if(ci>0) ci--;
+    else { del=false; ri=(ri+1)%roles.length; wait=NEXT_MS; }
+    twTimer = setTimeout(step, wait);
+  };
+  step();
 }
 
 /* ---------------- tree + bufferline events ---------------- */
